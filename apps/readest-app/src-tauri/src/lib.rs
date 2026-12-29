@@ -34,6 +34,7 @@ use tauri_plugin_sign_in_with_apple as _;
 use tauri::{Listener, Url};
 mod atomic_write;
 mod backup_zip;
+mod book_edit;
 #[cfg(target_os = "macos")]
 mod browser_cookies_macos;
 mod browser_fetch;
@@ -709,6 +710,14 @@ pub fn run() {
             epub_parser::parse_epub_metadata,
             epub_parser::extract_epub_cover_full,
             epub_parser::parse_epub_full,
+            book_edit::read_epub_structure,
+            book_edit::read_epub_entry,
+            book_edit::read_epub_entry_base64,
+            book_edit::rewrite_epub,
+            book_edit::replace_in_epub,
+            book_edit::apply_epub_css,
+            #[cfg(desktop)]
+            book_edit::launch_sigil,
             comic_parser::get_comic_page_sizes,
             mobi_parser::parse_mobi_metadata,
             mobi_parser::extract_mobi_cover_full,

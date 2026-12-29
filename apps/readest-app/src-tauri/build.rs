@@ -100,6 +100,13 @@ fn main() {
             "localsend_cancel_receive",
             "localsend_send_files",
             "localsend_cancel_send",
+            "read_epub_structure",
+            "read_epub_entry",
+            "read_epub_entry_base64",
+            "rewrite_epub",
+            "replace_in_epub",
+            "apply_epub_css",
+            "launch_sigil",
         ])),
     )
     .expect("failed to run tauri-build");

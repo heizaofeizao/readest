@@ -42,6 +42,7 @@ dependencies = [
  "quick-xml",
  "rand 0.8.8",
  "read-progress-stream",
+ "regex",
  "reqwest 0.12.28",
  "reqwest 0.13.4",
  "semver",

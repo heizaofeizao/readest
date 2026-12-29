@@ -131,6 +131,10 @@ md-5 = "0.10"
 # (reqwest pulls it), so adding it explicitly costs nothing.
 percent-encoding = "2"
 
+# Readest Edit (book_edit.rs): whole-book find & replace compiles the user's
+# pattern or a literal escape into a regex. base64 is declared above.
+regex = "1"
+
 # Cover thumbnail generation (Q2). We decode the cover image extracted
 # from the EPUB and, when its long edge exceeds the library-grid size,
 # re-encode a smaller JPEG so the on-disk `cover.png` is suitable for
@@ -244,6 +248,8 @@ winreg = "0.52"
 windows = { version = "0.61", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
+    # book_edit.rs: SendInput drives Sigil's find panel (Ctrl+F).
+    "Win32_UI_Input_KeyboardAndMouse",
 ] }
 
 [target.'cfg(target_os = "android")'.dependencies]
