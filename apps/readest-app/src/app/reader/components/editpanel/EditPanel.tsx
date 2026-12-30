@@ -158,7 +158,6 @@ const EditPanel: React.FC = () => {
       width,
       height,
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [float]);
 
   const dragRef = useRef<DragState | null>(null);
@@ -322,8 +321,7 @@ const EditPanel: React.FC = () => {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditPanelVisible, isEPUB, book?.hash]);
+  }, [isEditPanelVisible, isEPUB, book, appService, _]);
 
   // Load the selected chapter's raw XHTML (foliate reads the zip directly).
   useEffect(() => {
@@ -352,8 +350,7 @@ const EditPanel: React.FC = () => {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isEditPanelVisible, selectedEntry, book?.hash]);
+  }, [isEditPanelVisible, selectedEntry, book?.hash, bookDoc, epubPath]);
 
   const buildVisualSrcDoc = useCallback(async (): Promise<string> => {
     let html = rawText || '<html><body></body></html>';
@@ -393,7 +390,6 @@ const EditPanel: React.FC = () => {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, isEditPanelVisible, buildVisualSrcDoc]);
 
   const setupIframe = useCallback(() => {
@@ -425,6 +421,12 @@ const EditPanel: React.FC = () => {
     setBusy(true);
     try {
       const content = mode === 'visual' ? currentVisualHtml() : text;
+      if (content === rawText) {
+        setDirty(false);
+        visualDirtyRef.current = false;
+        showToast('内容无变化，无需保存');
+        return;
+      }
       await rewriteEpub(path, [{ op: 'replace_entry', entry, content }]);
       setRawText(content);
       setText(content);
@@ -437,8 +439,19 @@ const EditPanel: React.FC = () => {
     } finally {
       setBusy(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [epubPath, selectedEntry, busy, mode, text, currentVisualHtml, sideBarBookKey]);
+  }, [
+    epubPath,
+    selectedEntry,
+    busy,
+    mode,
+    text,
+    rawText,
+    currentVisualHtml,
+    sideBarBookKey,
+    reloadBook,
+    showToast,
+    _,
+  ]);
 
   const handleModeSwitch = useCallback(
     (next: EditMode) => {
@@ -463,9 +476,10 @@ const EditPanel: React.FC = () => {
       const st = structure;
       if (!path || !entry || !st || !appService || busy) return;
       setBusy(true);
+      let tempName: string | null = null;
       try {
         // Stage the bytes through Temp so the Rust side can read them.
-        const tempName = `readest_edit_${Date.now()}_${file.name}`;
+        tempName = `readest_edit_${Date.now()}_${file.name}`;
         await appService.writeFile(tempName, 'Temp', await file.arrayBuffer());
         const tempPath = await appService.resolveFilePath(tempName, 'Temp');
 
@@ -512,11 +526,26 @@ const EditPanel: React.FC = () => {
       } catch (error) {
         showToast(String(error), 'error');
       } finally {
+        if (tempName) {
+          await appService.deleteFile(tempName, 'Temp').catch(() => undefined);
+        }
         setBusy(false);
       }
-      // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [epubPath, selectedEntry, structure, mode, text, rawText, bookDoc, sideBarBookKey],
+    [
+      epubPath,
+      selectedEntry,
+      structure,
+      mode,
+      text,
+      rawText,
+      bookDoc,
+      sideBarBookKey,
+      appService,
+      reloadBook,
+      showToast,
+      _,
+    ],
   );
 
   const handleReplace = useCallback(async () => {
@@ -578,7 +607,6 @@ const EditPanel: React.FC = () => {
     } finally {
       setBusy(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     findText,
     replaceText,
@@ -591,6 +619,9 @@ const EditPanel: React.FC = () => {
     text,
     currentVisualHtml,
     sideBarBookKey,
+    reloadBook,
+    showToast,
+    _,
   ]);
 
   const handleInjectCss = useCallback(async () => {
@@ -599,7 +630,8 @@ const EditPanel: React.FC = () => {
     setBusy(true);
     try {
       const changed = await applyEpubCss(path, STANDARD_CJK_CSS, CSS_INJECTION_MARKER);
-      reloadBook(sideBarBookKey);
+      // Only rebuild the reader when CSS actually changed on disk.
+      if (changed.length > 0) reloadBook(sideBarBookKey);
       showToast(
         changed.length > 0
           ? _('Standard CJK font CSS applied to {{count}} stylesheet(s).', {
@@ -612,8 +644,7 @@ const EditPanel: React.FC = () => {
     } finally {
       setBusy(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [epubPath, sideBarBookKey]);
+  }, [epubPath, sideBarBookKey, busy, reloadBook, showToast, _]);
 
   const handleOpenSigil = useCallback(async () => {
     const path = epubPath;
@@ -628,8 +659,7 @@ const EditPanel: React.FC = () => {
     } finally {
       setBusy(false);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [epubPath, bookDoc, bookConfig]);
+  }, [epubPath, bookDoc, bookConfig, busy, showToast]);
 
   if (!isEditPanelVisible || !isEPUB || !sideBarBookKey || !bookDoc) return null;
 

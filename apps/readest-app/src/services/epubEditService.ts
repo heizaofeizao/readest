@@ -277,11 +277,22 @@ export const imageMediaType = (filename: string): string => {
   }
 };
 
-/** Finds an Images/<name> that does not collide with an existing entry. */
+/** Strips path separators and XML/attribute-unsafe characters from a zip entry name part. */
+const sanitizeEntryPart = (part: string): string =>
+  part
+    .replace(/[\x00-\x1f\x7f<>:"/\\|?*&'();=]/g, '_')
+    .replace(/\s+/g, '_')
+    .replace(/_+/g, '_')
+    .replace(/^[._-]+|[._-]+$/g, '')
+    .slice(0, 80);
+
+/** Finds a safe Images/<name> that does not collide with an existing entry. */
 export const freeImageEntry = (filename: string, allEntries: string[]): string => {
-  const dot = filename.lastIndexOf('.');
-  const base = dot > 0 ? filename.slice(0, dot) : filename;
-  const ext = dot > 0 ? filename.slice(dot) : '';
+  const baseName = filename.replace(/\\/g, '/').split('/').pop() ?? '';
+  const dot = baseName.lastIndexOf('.');
+  const base = sanitizeEntryPart(dot > 0 ? baseName.slice(0, dot) : baseName) || 'image';
+  const extPart = dot > 0 ? sanitizeEntryPart(baseName.slice(dot + 1).toLowerCase()) : '';
+  const ext = extPart ? `.${extPart}` : '';
   let candidate = `Images/${base}${ext}`;
   let n = 1;
   while (allEntries.includes(candidate)) {
@@ -298,6 +309,32 @@ export const fixVoidTags = (html: string): string =>
     '<$1$2 />',
   );
 
+const XML_ENTITIES = new Set(['amp', 'lt', 'gt', 'quot', 'apos']);
+
+const decodeNamedEntity = (name: string): string | null => {
+  if (typeof document === 'undefined') return null;
+  const el = document.createElement('span');
+  el.innerHTML = `&${name};`;
+  const decoded = el.textContent ?? '';
+  return decoded === `&${name};` ? null : decoded;
+};
+
+/** Converts HTML named entities (e.g. &nbsp;) into XHTML-legal numeric char refs. */
+export const xhtmlSafeInnerHtml = (html: string): string =>
+  html
+    .replace(
+      /&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*)(;?)/g,
+      (_match, body: string, semi: string) => {
+        if (body.startsWith('#') || XML_ENTITIES.has(body)) return `&${body};`;
+        const decoded = decodeNamedEntity(body);
+        if (decoded !== null) {
+          return [...decoded].map((ch) => `&#${ch.codePointAt(0)};`).join('');
+        }
+        return `&amp;${body}${semi}`;
+      },
+    )
+    .replace(/&(?![A-Za-z0-9#])/g, '&amp;');
+
 /** Splices new body innerHTML into the original raw XHTML. */
 export const spliceBodyContent = (rawXhtml: string, newInnerHtml: string): string => {
   const openMatch = rawXhtml.match(/<body\b[^>]*>/i);
@@ -307,7 +344,13 @@ export const spliceBodyContent = (rawXhtml: string, newInnerHtml: string): strin
   const start = openMatch.index + openMatch[0].length;
   const end = rawXhtml.toLowerCase().lastIndexOf('</body>');
   if (end < 0) throw new Error('cannot locate </body> in chapter');
-  return rawXhtml.slice(0, start) + '\n' + fixVoidTags(newInnerHtml) + '\n' + rawXhtml.slice(end);
+  return (
+    rawXhtml.slice(0, start) +
+    '\n' +
+    fixVoidTags(xhtmlSafeInnerHtml(newInnerHtml)) +
+    '\n' +
+    rawXhtml.slice(end)
+  );
 };
 
 /** Standard CJK font CSS injected by the one-click tool (idempotent). */

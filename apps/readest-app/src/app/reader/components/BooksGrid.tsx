@@ -10,7 +10,6 @@ import { useReaderStore } from '@/store/readerStore';
 import { useReaderProgressStore } from '@/store/readerProgressStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useBookDataStore } from '@/store/bookDataStore';
-import { useEditPanelStore } from '@/store/editPanelStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useDrag } from '@/hooks/useDrag';
 import { getGridTemplate, getInsetEdges } from '@/utils/grid';
@@ -489,9 +488,6 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
   const setGridInsets = useReaderStore((s) => s.setGridInsets);
   const getBookData = useBookDataStore((s) => s.getBookData);
   const sideBarBookKey = useSidebarStore((s) => s.sideBarBookKey);
-  // Bumped by the Edit panel after a save: keying each cell with its token
-  // remounts the reader so the changed file re-parses from disk.
-  const reloadTokens = useEditPanelStore((s) => s.reloadTokens);
   const [dropdownOpenBook, setDropdownOpenBook] = useState<string>('');
 
   const {
@@ -676,7 +672,7 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
     >
       {bookKeys.map((bookKey, index) => (
         <BookCell
-          key={reloadTokens[bookKey] ? `${bookKey}#${reloadTokens[bookKey]}` : bookKey}
+          key={bookKey}
           bookKey={bookKey}
           gridInsets={perBookGridInsets[index]!}
           chromeInsets={perBookChromeInsets[index]!}
